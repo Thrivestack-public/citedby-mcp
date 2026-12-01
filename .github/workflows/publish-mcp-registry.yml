@@ -1,0 +1,38 @@
+name: Publish to the MCP Registry
+
+# Manual only: nothing is published until someone runs this workflow from the Actions tab.
+# It signs in to the registry with this repository's GitHub identity (OIDC), so no token is stored,
+# and that identity is what allows publishing under io.github.Thrivestack-public/*.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  PUBLISHER_VERSION: "1.8.21"
+  # sha256 of mcp-publisher_linux_amd64.tar.gz in the v1.8.21 release (registry_1.8.21_checksums.txt)
+  PUBLISHER_SHA256: ca2e5b24e8fc2718be4bb58ab086b39b7d60c79840c24b2057bc3f36d6ab2a59
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install mcp-publisher
+        run: |
+          curl -fsSL -o mcp-publisher.tar.gz \
+            "https://github.com/modelcontextprotocol/registry/releases/download/v${PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+          echo "${PUBLISHER_SHA256}  mcp-publisher.tar.gz" | sha256sum -c -
+          tar xzf mcp-publisher.tar.gz mcp-publisher
+
+      - name: Validate server.json
+        run: ./mcp-publisher validate
+
+      - name: Log in to the registry
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish
+        run: ./mcp-publisher publish
